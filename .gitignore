@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Segredos e dados locais
+.env
+neo4j/
+import/
+
+# Seus documentos (são seus, não vão para o git) — exceto o exemplo
+docs/*.pdf
+!docs/exemplo-curriculo.pdf
+
+# Dados reais do currículo
+data/cv.json

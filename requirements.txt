@@ -1,0 +1,19 @@
+# Dependências do projeto MCP + RAG (Python 3.11+).
+# Versões fixadas após instalação e teste em 22/12/2026 (venv limpo).
+# `torch` é dependência do sentence-transformers (embeddings locais).
+# O pip instala por padrão o torch com CUDA (~2,5 GB). Se não tiver GPU
+# (ou quiser uma instalação bem menor), instale ANTES o torch de CPU:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+# e depois o resto deste arquivo — o pip reaproveita o torch já instalado.
+mcp==2.4.1
+langchain==1.7.1
+langchain-community==0.4.2
+langchain-huggingface==1.3.0
+langchain-neo4j==0.11.0
+langchain-ollama==1.2.0
+langchain-text-splitters==1.2.0
+pypdf==6.21.4
+neo4j==6.4.1
+sentence-transformers==6.3.0
+torch==2.16.0
+python-dotenv==1.2.4

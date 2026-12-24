@@ -1,0 +1,86 @@
+{
+  "_note": "Pessoa e empresas FICTÍCIAS. Copie este arquivo para cv.json e preencha com os seus dados.",
+  "profile": {
+    "name": "Marina Conceição Araújo (exemplo)",
+    "title": "Engenheira de Software",
+    "location": "Recife, Pernambuco, Brasil",
+    "summary": "Currículo FICTÍCIO para testes. Engenheira de software com experiência em APIs, dados e automação de processos.",
+    "languages": [
+      {
+        "language": "Português",
+        "level": "Nativo"
+      },
+      {
+        "language": "Inglês",
+        "level": "Avançado"
+      },
+      {
+        "language": "Espanhol",
+        "level": "Intermediário"
+      }
+    ]
+  },
+  "experience": [
+    {
+      "company": "Aurora Sistemas",
+      "role": "Engenheira de Software",
+      "period": "Mar 2022 — atual",
+      "start": "2022-03",
+      "end": null,
+      "highlights": [
+        "Migração do sistema de estoque para uma API em Python",
+        "Redução do tempo de resposta das consultas de 4 s para 1 s"
+      ]
+    },
+    {
+      "company": "Pixel & Grão Tecnologia",
+      "role": "Desenvolvedora Júnior",
+      "period": "Fev 2019 — Mar 2022",
+      "start": "2019-02",
+      "end": "2022-03",
+      "highlights": [
+        "Criação de painéis de vendas em SQL e Python"
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "Bacharelado em Ciência da Computação",
+      "institution": "Universidade Fictícia do Litoral",
+      "period": "Concluído em 2018",
+      "notes": "Trabalho final sobre sistemas de recomendação"
+    }
+  ],
+  "courses": [
+    {
+      "name": "Fundamentos de Docker",
+      "provider": "Escola Exemplo",
+      "status": "Concluído em 2023"
+    }
+  ],
+  "certifications": [
+    {
+      "name": "Certificação Exemplo em Nuvem",
+      "issuer": "Instituto Fictício de Tecnologia",
+      "year": "2024"
+    }
+  ],
+  "skills": {
+    "automacao_ot": [
+      "Modbus",
+      "OPC UA"
+    ],
+    "programacao": [
+      "Python",
+      "SQL"
+    ],
+    "ia_dados": [
+      "RAG",
+      "LangChain"
+    ],
+    "ferramentas": [
+      "Git",
+      "Docker"
+    ]
+  }
+}
