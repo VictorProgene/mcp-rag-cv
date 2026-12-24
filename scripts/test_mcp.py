@@ -53,6 +53,11 @@ async def main() -> None:
             assert "Aurora" in text, "year=2025 deveria encontrar a Aurora"
             assert "Pixel" not in text, "year=2025 não deveria trazer a Pixel"
 
+            certs = await session.call_tool("get_certifications", {})
+            text = " ".join(c.text for c in certs.content)
+            assert "TODO" not in text, "nenhum TODO deveria chegar até a IA"
+            assert "Exemplo em Dados" in text, "certificação de exemplo deveria aparecer"
+
             print("\nTODOS OS TESTES PASSARAM")
 
 

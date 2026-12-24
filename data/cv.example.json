@@ -63,6 +63,16 @@
       "name": "Certificação Exemplo em Nuvem",
       "issuer": "Instituto Fictício de Tecnologia",
       "year": "2024"
+    },
+    {
+      "name": "Certificação Exemplo em Dados",
+      "issuer": "TODO — confirmar instituição",
+      "year": "2023"
+    },
+    {
+      "name": "TODO — adicionar outras certificações",
+      "issuer": "TODO",
+      "year": "TODO"
     }
   ],
   "skills": {

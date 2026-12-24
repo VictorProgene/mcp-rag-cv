@@ -61,6 +61,18 @@ def _worked_in(job: dict, year: int) -> bool:
     end_year = int(job["end"][:4]) if job["end"] else date.today().year
     return start_year <= year <= end_year
 
+def _remove_todo(items: list) -> list:
+    """Tira os campos TODO e descarta os itens que ficaram sem nome."""
+    clean_items = []
+    for item in items:
+        clean_item = {k: v for k, v in item.items() if not str(v).startswith("TODO")}
+
+        
+        if "name" in clean_item:
+            clean_items.append(clean_item)
+
+
+    return clean_items
 
 @server.tool()
 def get_profile() -> dict:
@@ -107,13 +119,13 @@ def get_skills(area: str | None = None) -> dict:
 @server.tool()
 def get_courses() -> list:
     """Lista os cursos realizados (nome, instituição e status)."""
-    return _load_cv()["courses"]
+    return _remove_todo(_load_cv()["courses"])
 
 
 @server.tool()
 def get_certifications() -> list:
     """Lista as certificações (nome, emissor e ano)."""
-    return _load_cv()["certifications"]
+    return _remove_todo(_load_cv()["certifications"])
 
 
 @server.resource("cv://profile")
@@ -127,6 +139,7 @@ def cv_profile_resource() -> str:
         f"Idiomas: {langs}\n"
         f"{p['summary']}"
     )
+
 
 
 if __name__ == "__main__":
