@@ -22,7 +22,11 @@ async def main() -> None:
         command=sys.executable,
         args=[str(ROOT / "mcp_server" / "server.py")],
         cwd=str(ROOT),
-        env={"CV_PATH": str(ROOT / "data" / "cv.example.json")},
+        env={
+            "CV_PATH": str(ROOT / "data" / "cv.example.json"),
+            # Testes não entram nas métricas do uso real.
+            "OTEL_SDK_DISABLED": "true",
+        },
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:

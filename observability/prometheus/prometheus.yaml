@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 5s # de quanto em quanto tempo busca as métricas
+
+scrape_configs:
+  # As métricas do servidor MCP chegam pelo Collector: o servidor conversa
+  # por stdio e não tem porta HTTP para o Prometheus visitar.
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8889"]

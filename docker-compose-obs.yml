@@ -1,0 +1,89 @@
+# Observabilidade: Collector, Prometheus, Loki e Grafana.
+# Versão enxuta do Exemplo-grafana do curso, com as mesmas imagens.
+#
+# Uso:
+#   docker compose -f docker-compose-obs.yml up -d      # sobe
+#   docker compose -f docker-compose-obs.yml down       # para (mantém os dados)
+#   docker compose -f docker-compose-obs.yml down -v    # para e APAGA os dados
+#
+# Grafana: http://localhost:3000 (entra direto, sem senha). Por isso todas
+# as portas ficam em 127.0.0.1: só este computador acessa.
+
+# Nome próprio, para não se misturar com o compose do Neo4j.
+name: cv-observability
+
+services:
+  # Recebe métricas e logs do servidor MCP e distribui.
+  otel-collector:
+    image: otel/opentelemetry-collector:0.140.0
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    restart: unless-stopped
+    volumes:
+      - ./observability/otel-collector/otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317" # entrada dos dados (OTLP gRPC)
+    depends_on:
+      - loki
+
+  # Guarda as métricas (números ao longo do tempo).
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    command: ["--config.file=/etc/prometheus/prometheus.yaml"]
+    restart: unless-stopped
+    volumes:
+      - ./observability/prometheus/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # Guarda os logs (registros de acontecimentos).
+  loki:
+    image: grafana/loki:3.5.8
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    restart: unless-stopped
+    volumes:
+      - ./observability/loki/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3100/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # A tela: consulta o Prometheus e o Loki e desenha os gráficos.
+  grafana:
+    image: grafana/grafana:12.1.4
+    restart: unless-stopped
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+    volumes:
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  prometheus-data:
+  loki-data:
+  grafana-data:

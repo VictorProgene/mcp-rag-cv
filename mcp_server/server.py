@@ -29,6 +29,7 @@ from threading import Thread
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from telemetry import measured
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -81,12 +82,14 @@ def _remove_todo(items: list) -> list:
     return clean_items
 
 @server.tool()
+@measured
 def get_profile() -> dict:
     """Retorna o perfil: nome, cargo atual, localização, resumo e idiomas."""
     return _load_cv()["profile"]
 
 
 @server.tool()
+@measured
 def get_experience(company: str | None = None, year: int | None = None) -> list:
     """Lista a experiência profissional.
 
@@ -103,12 +106,14 @@ def get_experience(company: str | None = None, year: int | None = None) -> list:
 
 
 @server.tool()
+@measured
 def get_education() -> list:
     """Lista a formação acadêmica (graduação e pós-graduação)."""
     return _load_cv()["education"]
 
 
 @server.tool()
+@measured
 def get_skills(area: str | None = None) -> dict:
     """Lista as habilidades técnicas, agrupadas por área.
 
@@ -123,17 +128,20 @@ def get_skills(area: str | None = None) -> dict:
 
 
 @server.tool()
+@measured
 def get_courses() -> list:
     """Lista os cursos realizados (nome, instituição e status)."""
     return _remove_todo(_load_cv()["courses"])
 
 
 @server.tool()
+@measured
 def get_certifications() -> list:
     """Lista as certificações (nome, emissor e ano)."""
     return _remove_todo(_load_cv()["certifications"])
 
 @server.tool()
+@measured
 def search_documents(question: str) -> list:
     """Busca trechos nos documentos em PDF: currículo e histórico escolar. Use para detalhes que as outras ferramentas não têm, como notas, matérias cursadas e atividades da faculdade. Para empregos, idiomas, cursos e certificações, prefira as outras ferramentas. Args:question: a pergunta completa, em português."""
     from common import DatabaseError
