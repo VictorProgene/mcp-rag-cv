@@ -15,3 +15,14 @@ query:     ## Pergunta ao RAG: make query Q="sua pergunta"
 
 test-mcp:  ## Abre o MCP Inspector para testar o servidor MCP
 	npx @modelcontextprotocol/inspector python mcp_server/server.py
+
+.PHONY: obs-up obs-down obs-logs
+
+obs-up:    ## Sobe a observabilidade (Grafana, Prometheus, Loki...)
+	docker compose -f docker-compose-obs.yml up -d
+
+obs-down:  ## Para a observabilidade (mantém os dados)
+	docker compose -f docker-compose-obs.yml down
+
+obs-logs:  ## Mostra os logs (Ctrl+C para sair)
+	docker compose -f docker-compose-obs.yml logs -f --tail 50
