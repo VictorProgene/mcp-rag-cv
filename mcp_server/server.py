@@ -22,12 +22,18 @@ e argumento com o caminho absoluto deste arquivo.
 
 import json
 import os
+import sys
 from datetime import date
 from pathlib import Path
+from threading import Thread
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
+# Deixa o servidor importar os arquivos da pasta rag/ (a busca nos PDFs).
+sys.path.insert(0, str(ROOT / "rag"))
 
 
 def _find_cv_path() -> Path:
@@ -127,6 +133,16 @@ def get_certifications() -> list:
     """Lista as certificações (nome, emissor e ano)."""
     return _remove_todo(_load_cv()["certifications"])
 
+@server.tool()
+def search_documents(question: str) -> list:
+    """Busca trechos nos documentos em PDF: currículo e histórico escolar. Use para detalhes que as outras ferramentas não têm, como notas, matérias cursadas e atividades da faculdade. Para empregos, idiomas, cursos e certificações, prefira as outras ferramentas. Args:question: a pergunta completa, em português."""
+    from common import DatabaseError
+    from search import hybrid_search
+
+    try:
+        return hybrid_search(question)
+    except DatabaseError as exc:
+        raise ToolError(str(exc)) from exc
 
 @server.resource("cv://profile")
 def cv_profile_resource() -> str:
@@ -142,7 +158,16 @@ def cv_profile_resource() -> str:
 
 
 
+def _prepare_search() -> None:
+    """Carrega o modelo da busca antes da primeira pergunta."""
+    from search import load_model
+
+    load_model()
+
+
 if __name__ == "__main__":
+    # Em segundo plano (Thread), para as outras tools responderem na hora.
+    Thread(target=_prepare_search, daemon=True).start()
     # stdio é o transporte padrão: o host (Jan, VS Code, Inspector)
     # inicia este processo e fala com ele pela entrada/saída.
     server.run()

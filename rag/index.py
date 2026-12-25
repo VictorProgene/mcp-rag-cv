@@ -31,10 +31,11 @@ from common import (
     NEO4J_PASSWORD,
     NEO4J_URI,
     NEO4J_USERNAME,
+    DatabaseError,
+    get_embeddings,
     require_vector_index,
 )
 from langchain_community.document_loaders import PyPDFLoader
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_neo4j import Neo4jVector
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from neo4j import GraphDatabase
@@ -72,18 +73,24 @@ def main() -> None:
 
     # Garante o schema (constraint + índice vetorial), criando-o se
     # ainda não existir.
-    require_vector_index()
+    try:
+        require_vector_index()
+    except DatabaseError as exc:
+        sys.exit(str(exc))
 
     docs = load_pdfs()
 
     # 1) Quebra o texto em pedaços (chunks).
-    splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+    chunk_size, chunk_overlap = 300, 50
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size, chunk_overlap=chunk_overlap
+    )
     chunks = splitter.split_documents(docs)
-    print(f"{len(chunks)} chunks gerados (1000 caracteres, overlap 200).")
+    print(f"{len(chunks)} chunks gerados ({chunk_size} caracteres, overlap {chunk_overlap}).")
 
     # 2) Embeddings locais: cada chunk vira um vetor de números.
     print(f"Carregando modelo de embeddings {EMBEDDING_MODEL} ...")
-    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL)
+    embeddings = get_embeddings()
 
     if clear:
         clear_chunks()

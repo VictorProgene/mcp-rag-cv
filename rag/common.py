@@ -8,7 +8,6 @@ Não há versionamento do schema neste projeto.
 """
 
 import os
-import sys
 import time
 from pathlib import Path
 
@@ -16,17 +15,45 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-NEO4J_URI = os.getenv("NEO4J_URI", "bolt://localhost:7687")
+# 127.0.0.1 em vez de "localhost": o Windows pode tentar antes o endereço
+# IPv6, onde o banco não escuta, e perder uns segundos a cada conexão.
+NEO4J_URI = os.getenv("NEO4J_URI", "bolt://127.0.0.1:7687")
 NEO4J_USERNAME = os.getenv("NEO4J_USERNAME", "neo4j")
 NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "password")
 NEO4J_INDEX = os.getenv("NEO4J_INDEX", "cv_docs")
 NEO4J_NODE_LABEL = os.getenv("NEO4J_NODE_LABEL", "Document")
+# Índice de palavras-chave, usado junto com o vetorial na busca híbrida.
+NEO4J_KEYWORD_INDEX = os.getenv("NEO4J_KEYWORD_INDEX", "cv_docs_keywords")
 
-# Mesmo modelo do exemplo-13 do curso (local, roda na sua máquina).
+# Modelo multilíngue (local, roda na sua máquina). O exemplo-13 do curso
+# usa o all-MiniLM-L6-v2, que é voltado ao inglês.
 # Dimensão dos vetores: 384 — tem que bater com o índice vetorial
 # criado abaixo.
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 EMBEDDING_DIMENSION = 384
+
+
+class DatabaseError(Exception):
+    """O banco não pode ser usado agora. A mensagem diz o que fazer."""
+
+
+def get_embeddings(local_only: bool = False):
+    """Carrega o modelo que transforma texto em vetor.
+
+    O e5 foi treinado com um prefixo em cada texto: "passage: " nos
+    trechos dos documentos e "query: " nas perguntas. Sem eles, a busca
+    piora. A indexação e a busca usam esta mesma função.
+
+    Com local_only=True, usa só o modelo já baixado, sem ir à internet.
+    """
+    from langchain_huggingface import HuggingFaceEmbeddings
+
+    return HuggingFaceEmbeddings(
+        model_name=EMBEDDING_MODEL,
+        model_kwargs={"local_files_only": local_only},
+        encode_kwargs={"prompt": "passage: "},
+        query_encode_kwargs={"prompt": "query: "},
+    )
 
 
 def require_vector_index() -> None:
@@ -34,14 +61,21 @@ def require_vector_index() -> None:
 
     Cria (só se ainda não existirem):
       - constraint de unicidade em Document.id;
-      - índice vetorial cv_docs (dimensão 384, similaridade cosine).
-    Depois espera o índice ficar ONLINE (até 30 s).
-    Se o Neo4j estiver fora do ar, para com uma mensagem clara.
+      - índice vetorial cv_docs (dimensão 384, similaridade cosine);
+      - índice de palavras-chave cv_docs_keywords, em português.
+    Depois espera os índices ficarem ONLINE (até 30 s).
+    Se o banco não puder ser usado, levanta DatabaseError. Quem chama decide
+    o que fazer: o terminal mostra a mensagem e para; o servidor MCP devolve
+    o erro para a IA e continua funcionando.
     """
     from neo4j import GraphDatabase
+    from neo4j.exceptions import AuthError, ServiceUnavailable
 
     driver = GraphDatabase.driver(
-        NEO4J_URI, auth=(NEO4J_USERNAME, NEO4J_PASSWORD)
+        NEO4J_URI,
+        auth=(NEO4J_USERNAME, NEO4J_PASSWORD),
+        # Sem isto, o banco avisa "índice já existe" a cada busca.
+        notifications_min_severity="WARNING",
     )
     try:
         with driver.session() as session:
@@ -56,26 +90,38 @@ def require_vector_index() -> None:
                 f"`vector.dimensions`: {EMBEDDING_DIMENSION}, "
                 "`vector.similarity_function`: 'cosine'}}"
             )
-            # O índice é criado de forma assíncrona: espera ficar ONLINE.
+            # "brazilian" ignora palavras como "de" e "ela" e junta
+            # variações como "idioma" e "idiomas".
+            session.run(
+                f"CREATE FULLTEXT INDEX {NEO4J_KEYWORD_INDEX} IF NOT EXISTS "
+                f"FOR (n:{NEO4J_NODE_LABEL}) ON EACH [n.text] "
+                "OPTIONS {indexConfig: {`fulltext.analyzer`: 'brazilian'}}"
+            )
+            # Os índices são criados de forma assíncrona: espera ONLINE.
             for _ in range(30):
                 result = session.run(
-                    "SHOW INDEXES YIELD name, type, state "
-                    "WHERE name = $index AND type = 'VECTOR' "
-                    "RETURN state AS state",
-                    index=NEO4J_INDEX,
+                    "SHOW INDEXES YIELD name, state "
+                    "WHERE name IN $indexes AND state = 'ONLINE' "
+                    "RETURN count(*) AS online",
+                    indexes=[NEO4J_INDEX, NEO4J_KEYWORD_INDEX],
                 )
-                row = result.single()
-                if row and row["state"] == "ONLINE":
+                if result.single()["online"] == 2:
                     return
                 time.sleep(1)
-            print(
-                f"Índice vetorial '{NEO4J_INDEX}' criado, mas não ficou "
-                "ONLINE em 30 s. Tente rodar o comando de novo em instantes."
+            raise DatabaseError(
+                "Os índices foram criados, mas não ficaram "
+                "ONLINE em 30 s. Tente de novo em instantes."
             )
-            sys.exit(1)
-    except Exception as exc:  # Neo4j fora do ar, senha errada, etc.
-        print(f"Não consegui falar com o Neo4j em {NEO4J_URI}: {exc}")
-        print("Suba o Neo4j primeiro:  docker compose up -d")
-        sys.exit(1)
+    # Só os erros que sabemos explicar. Qualquer outro aparece completo,
+    # para não receber uma explicação errada.
+    except ServiceUnavailable as exc:
+        raise DatabaseError(
+            f"O Neo4j não respondeu em {NEO4J_URI}. "
+            "Suba o banco primeiro: docker compose up -d"
+        ) from exc
+    except AuthError as exc:
+        raise DatabaseError(
+            "O Neo4j recusou o usuário ou a senha. Confira o .env."
+        ) from exc
     finally:
         driver.close()

@@ -12,7 +12,10 @@ import/
 
 # Seus documentos (são seus, não vão para o git) — exceto o exemplo
 docs/*.pdf
-!docs/exemplo-curriculo.pdf
+!docs/exemplo-*.pdf
 
 # Dados reais do currículo
 data/cv.json
+
+# Saídas temporárias de testes
+*.log

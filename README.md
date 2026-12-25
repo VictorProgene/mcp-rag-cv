@@ -32,7 +32,7 @@ mcp-rag-cv-scaffold/
 ├── rag/common.py          # config do Neo4j + criação do schema
 ├── rag/index.py           # indexa os PDFs no Neo4j
 ├── rag/query.py           # pergunta -> busca -> resposta (Ollama local)
-├── docker-compose.yml     # Neo4j 5.14 local (igual ao exemplo-13)
+├── docker-compose.yml     # Neo4j 5.26 local
 ├── requirements.txt
 ├── .env.example           # copie para .env e ajuste
 └── docs/                  # SEUS PDFs aqui (não vão para o git)

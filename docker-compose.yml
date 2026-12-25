@@ -11,7 +11,8 @@
 
 services:
   neo4j:
-    image: neo4j:5.14.0-community
+    # O exemplo-13 usa a 5.14, que ainda não tem CREATE VECTOR INDEX.
+    image: neo4j:5.26.35-community
     container_name: neo4j
     restart: unless-stopped
     volumes:
@@ -20,8 +21,8 @@ services:
       - ./neo4j/plugins:/plugins
       - ./import:/var/lib/neo4j/import
     ports:
-      - "7474:7474" # Neo4j Browser
-      - "7687:7687" # Bolt (usado pelo Python)
+      - "127.0.0.1:7474:7474" # Neo4j Browser
+      - "127.0.0.1:7687:7687" # Bolt (usado pelo Python)
     environment:
       - NEO4J_AUTH=${NEO4J_USERNAME:-neo4j}/${NEO4J_PASSWORD:-password}
       - NEO4JLABS_PLUGINS=["apoc"]
