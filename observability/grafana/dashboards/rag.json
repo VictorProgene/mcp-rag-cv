@@ -1,0 +1,334 @@
+{
+  "uid": "cv-mcp-rag",
+  "title": "Busca nos documentos (RAG)",
+  "tags": [
+    "cv-mcp"
+  ],
+  "schemaVersion": 41,
+  "editable": true,
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Buscas",
+      "description": "Quantas vezes a IA procurou nos PDFs no período.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(mcp_tool_calls_total{tool=\"search_documents\"}[$__range]) - min_over_time(mcp_tool_calls_total{tool=\"search_documents\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Tempo médio da busca",
+      "description": "Embedding + Neo4j. Considera as buscas desde que o servidor ligou.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(max_over_time(rag_embedding_duration_seconds_sum[$__range])) / sum(max_over_time(rag_embedding_duration_seconds_count[$__range]))) + (sum(max_over_time(rag_neo4j_duration_seconds_sum[$__range])) / sum(max_over_time(rag_neo4j_duration_seconds_count[$__range])))",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Sem buscas",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Trechos por busca",
+      "description": "Média de trechos entregues à IA. O máximo é 4 (TOP_K). Abaixo disso, há poucos trechos indexados.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(rag_chunks_retrieved_sum[$__range])) / sum(max_over_time(rag_chunks_retrieved_count[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "noValue": "Sem buscas",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Onde o tempo é gasto",
+      "description": "Tempo médio de cada etapa por intervalo. A altura da barra é a busca inteira. A primeira depois de ligar costuma ser mais lenta.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rag_embedding_duration_seconds_sum - (last_over_time(rag_embedding_duration_seconds_sum[1d] offset $__interval) or rag_embedding_duration_seconds_sum * 0)) / (sum(rag_embedding_duration_seconds_count - (last_over_time(rag_embedding_duration_seconds_count[1d] offset $__interval) or rag_embedding_duration_seconds_count * 0)) > 0)",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Embedding"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rag_neo4j_duration_seconds_sum - (last_over_time(rag_neo4j_duration_seconds_sum[1d] offset $__interval) or rag_neo4j_duration_seconds_sum * 0)) / (sum(rag_neo4j_duration_seconds_count - (last_over_time(rag_neo4j_duration_seconds_count[1d] offset $__interval) or rag_neo4j_duration_seconds_count * 0)) > 0)",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Neo4j"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 5,
+      "title": "Tempo médio por etapa",
+      "description": "Compara as duas etapas da busca.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(rag_embedding_duration_seconds_sum[$__range])) / sum(max_over_time(rag_embedding_duration_seconds_count[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Embedding"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(rag_neo4j_duration_seconds_sum[$__range])) / sum(max_over_time(rag_neo4j_duration_seconds_count[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Neo4j"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "Sem buscas",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 20
+        }
+      }
+    }
+  ]
+}

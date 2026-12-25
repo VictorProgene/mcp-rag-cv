@@ -8,8 +8,8 @@ Fluxo (igual ao exemplo-13 do curso):
        contexto — e a resposta deve citar de qual documento/chunk saiu.
 
 Uso:
-    python rag/query.py "Onde o João trabalhou em 2025?"
-    python rag/query.py "Quais certificados ele tem?" --no-llm   # só os chunks
+    python rag/query.py "Onde a Marina trabalhou em 2025?"
+    python rag/query.py "Quais certificados ela tem?" --no-llm   # só os chunks
     python rag/query.py "..." --no-llm --vector   # só a busca vetorial
 
 Pré-requisitos: Neo4j rodando (docker compose up -d) e documentos

@@ -391,7 +391,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (tool) (mcp_tool_calls_total - (mcp_tool_calls_total offset $__interval or mcp_tool_calls_total * 0))",
+          "expr": "sum by (tool) (mcp_tool_calls_total - (last_over_time(mcp_tool_calls_total[1d] offset $__interval) or mcp_tool_calls_total * 0))",
           "instant": false,
           "legendFormat": "{{tool}}",
           "range": true,

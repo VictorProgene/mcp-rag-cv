@@ -1,4 +1,4 @@
-"""Servidor MCP com os dados do currículo.
+"""Servidor MCP com os dados de um currículo.
 
 O que ele faz: expõe os fatos do currículo (data/cv.json) como TOOLS que
 uma IA pode chamar sob demanda. A IA nunca recebe o JSON inteiro de uma

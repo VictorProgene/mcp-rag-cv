@@ -66,8 +66,8 @@ python rag/index.py            # indexa tudo
 python rag/index.py --clear    # apaga o índice antigo e indexa de novo
 
 # Pergunte:
-python rag/query.py "Onde o João trabalhou em 2025?"
-python rag/query.py "Quais certificados ele tem?" --no-llm   # só os chunks
+python rag/query.py "Onde a Marina trabalhou em 2025?"
+python rag/query.py "Quais certificados ela tem?" --no-llm   # só os chunks
 ```
 
 ## Usando o MCP no Jan
