@@ -1,5 +1,9 @@
 global:
   scrape_interval: 5s # de quanto em quanto tempo busca as métricas
+  evaluation_interval: 5s # de quanto em quanto tempo confere os alertas
+
+rule_files:
+  - /etc/prometheus/alerts.yaml
 
 scrape_configs:
   # As métricas do servidor MCP chegam pelo Collector: o servidor conversa

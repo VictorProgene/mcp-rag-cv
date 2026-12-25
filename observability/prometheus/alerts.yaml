@@ -1,0 +1,53 @@
+# Alertas do projeto. O Prometheus confere cada regra (expr) a cada 5 s.
+# Se ela continuar verdadeira pelo tempo do "for", o alerta dispara.
+#
+# Ver no Grafana: Alerting > Alert rules. Ou em http://localhost:9090/alerts
+groups:
+  - name: cv-mcp
+    rules:
+      # O monitoramento parou: sem ele, os outros alertas ficam cegos.
+      - alert: CollectorDown
+        expr: up{job="otel-collector"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "O Collector está fora do ar"
+          description: "As métricas e os logs pararam de chegar. Rode: docker compose -f docker-compose-obs.yml up -d"
+
+      - alert: HighErrorRate
+        expr: >
+          100 * sum by (tool) (increase(mcp_tool_errors_total[5m]))
+          / sum by (tool) (increase(mcp_tool_calls_total[5m])) > 10
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Muitos erros em {{ $labels.tool }}"
+          description: '{{ $value | printf "%.0f" }}% das chamadas dos últimos 5 minutos falharam. O motivo está em "Últimos erros", no painel Servidor MCP.'
+
+      # A busca usa o modelo e o banco, então tem um limite só dela.
+      - alert: SlowRAGSearch
+        expr: >
+          histogram_quantile(0.95, sum by (le) (
+            increase(mcp_tool_duration_seconds_bucket{tool="search_documents"}[5m])
+          )) > 2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "A busca nos documentos está lenta"
+          description: 'p95 de {{ $value | printf "%.1f" }} s nos últimos 5 minutos (limite: 2 s). Veja a etapa lenta no painel do RAG.'
+
+      # As outras tools só leem um arquivo: 1 s já é muito.
+      - alert: SlowMCPTool
+        expr: >
+          histogram_quantile(0.95, sum by (le, tool) (
+            increase(mcp_tool_duration_seconds_bucket{tool!="search_documents"}[5m])
+          )) > 1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "A ferramenta {{ $labels.tool }} está lenta"
+          description: 'p95 de {{ $value | printf "%.1f" }} s nos últimos 5 minutos (limite: 1 s).'
