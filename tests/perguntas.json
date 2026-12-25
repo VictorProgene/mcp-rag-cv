@@ -1,0 +1,42 @@
+[
+  {
+    "pergunta": "Que nota a Marina tirou em Redes de Computadores?",
+    "trecho": "Redes de Computadores — nota 8,0"
+  },
+  {
+    "pergunta": "Quais idiomas ela fala?",
+    "trecho": "inglês avançado e espanhol intermediário"
+  },
+  {
+    "pergunta": "Onde ela trabalha hoje?",
+    "trecho": "Aurora Sistemas — Engenheira de Software"
+  },
+  {
+    "pergunta": "Qual foi a média geral dela na faculdade?",
+    "trecho": "Média geral: 8,6"
+  },
+  {
+    "pergunta": "Ela tem alguma certificação em nuvem?",
+    "trecho": "Certificação Exemplo em Nuvem"
+  },
+  {
+    "pergunta": "Qual foi o tema do TCC?",
+    "trecho": "recomendação de livros para bibliotecas públicas"
+  },
+  {
+    "pergunta": "Ela já fez trabalho voluntário?",
+    "trecho": "Voluntária em oficinas de programação"
+  },
+  {
+    "pergunta": "Quais tecnologias ela conhece?",
+    "trecho": "Python, SQL, RAG, LangChain, Git, Docker"
+  },
+  {
+    "pergunta": "Ela já foi monitora de alguma matéria?",
+    "trecho": "Monitoria de Estruturas de Dados"
+  },
+  {
+    "pergunta": "Ela já fez algo para a área de vendas?",
+    "trecho": "Criou painéis de vendas"
+  }
+]
