@@ -12,6 +12,7 @@ import os
 import time
 from functools import wraps
 
+from opentelemetry import metrics
 from opentelemetry.exporter.otlp.proto.grpc.log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import (
     OTLPMetricExporter,
@@ -28,7 +29,7 @@ COLLECTOR_URL = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4317"
 logging.getLogger("opentelemetry").setLevel(logging.CRITICAL)
 
 _resource = Resource.create({"service.name": "cv-mcp"})
-_meter = MeterProvider(
+_provider = MeterProvider(
     resource=_resource,
     metric_readers=[
         PeriodicExportingMetricReader(
@@ -36,7 +37,10 @@ _meter = MeterProvider(
             export_interval_millis=5000,
         )
     ],
-).get_meter("cv-mcp")
+)
+# Vale para o programa todo: é assim que o rag/search.py envia as dele.
+metrics.set_meter_provider(_provider)
+_meter = _provider.get_meter("cv-mcp")
 
 _log_provider = LoggerProvider(resource=_resource)
 _log_provider.add_log_record_processor(

@@ -5,6 +5,8 @@ arquivo não imprime nada: no MCP, a saída do programa é o canal de
 conversa com o host, e um print solto atrapalharia.
 """
 
+import time
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -20,6 +22,7 @@ from common import (
 )
 from langchain_neo4j.vectorstores.neo4j_vector import remove_lucene_chars
 from neo4j import GraphDatabase
+from opentelemetry import metrics
 
 # Quantos chunks a busca devolve.
 TOP_K = 4
@@ -51,6 +54,31 @@ RETURN node.text AS text, node.source AS source, node.page AS page,
 ORDER BY score DESC LIMIT $top_k
 """
 
+# Só o servidor MCP configura o envio (mcp_server/telemetry.py). No terminal,
+# com o rag/query.py, estas medições não vão a lugar nenhum.
+_meter = metrics.get_meter("cv-mcp-rag")
+SECONDS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60]
+embedding_duration = _meter.create_histogram(
+    "rag.embedding.duration", unit="s", explicit_bucket_boundaries_advisory=SECONDS
+)
+neo4j_duration = _meter.create_histogram(
+    "rag.neo4j.duration", unit="s", explicit_bucket_boundaries_advisory=SECONDS
+)
+chunks_retrieved = _meter.create_histogram(
+    "rag.chunks.retrieved",
+    explicit_bucket_boundaries_advisory=list(range(TOP_K + 1)),
+)
+
+
+@contextmanager
+def timed(histogram):
+    """Cronometra o bloco `with` e registra o tempo no histograma."""
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        histogram.record(time.perf_counter() - start)
+
 
 _loading = Lock()
 
@@ -79,23 +107,27 @@ def hybrid_search(question: str) -> list[dict]:
     """
     if not any(c.isalnum() for c in question):
         return []
-    require_vector_index()
-    vector = load_model().embed_query(question)
-    with GraphDatabase.driver(
-        NEO4J_URI, auth=(NEO4J_USERNAME, NEO4J_PASSWORD)
-    ) as driver:
-        records, _, _ = driver.execute_query(
-            HYBRID_QUERY,
-            vector_index=NEO4J_INDEX,
-            keyword_index=NEO4J_KEYWORD_INDEX,
-            vector=vector,
-            # Sinais como "?" e palavras como "AND" são comandos na busca
-            # por palavras-chave, então limpamos a pergunta antes.
-            text=remove_lucene_chars(question).lower(),
-            candidates=CANDIDATES,
-            alpha=ALPHA,
-            top_k=TOP_K,
-        )
+    
+    with timed(embedding_duration):
+        vector = load_model().embed_query(question)
+    with timed(neo4j_duration):
+        require_vector_index()
+        with GraphDatabase.driver(
+            NEO4J_URI, auth=(NEO4J_USERNAME, NEO4J_PASSWORD)
+        ) as driver:
+            records, _, _ = driver.execute_query(
+                HYBRID_QUERY,
+                vector_index=NEO4J_INDEX,
+                keyword_index=NEO4J_KEYWORD_INDEX,
+                vector=vector,
+                # Sinais como "?" e palavras como "AND" são comandos na busca
+                # por palavras-chave, então limpamos a pergunta antes.
+                text=remove_lucene_chars(question).lower(),
+                candidates=CANDIDATES,
+                alpha=ALPHA,
+                top_k=TOP_K,
+            )
+    chunks_retrieved.record(len(records))
     return [
         {
             "text": r["text"],
