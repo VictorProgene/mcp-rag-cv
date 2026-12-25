@@ -1,0 +1,11 @@
+# Onde o Grafana procura os painéis prontos (arquivos .json).
+apiVersion: 1
+
+providers:
+  - name: cv-mcp
+    type: file
+    # Deixa salvar pela tela. O que for salvo lá fica só no Grafana: para
+    # entrar no Git, exporte o JSON por cima do arquivo.
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards
