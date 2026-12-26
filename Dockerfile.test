@@ -1,0 +1,13 @@
+# Imagem que roda os testes. Quem usa: docker-compose.test.yaml
+FROM python:3.11-slim
+WORKDIR /app
+
+# Versão do torch só para CPU: a padrão traz ~2,5 GB para placa de vídeo.
+RUN pip install --no-cache-dir torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+
+# As dependências vêm antes do código. Assim, mudar o código não obriga o
+# Docker a instalar tudo de novo.
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .

@@ -13,6 +13,7 @@ causa está lá.
 """
 
 import asyncio
+import os
 import sys
 import time
 from pathlib import Path
@@ -32,6 +33,8 @@ async def main(log) -> None:
         args=[str(ROOT / "mcp_server" / "server.py")],
         cwd=str(ROOT),
         env={
+            # Repassa as variáveis deste terminal (ex.: NEO4J_URI no Docker).
+            **os.environ,
             "CV_PATH": str(ROOT / "data" / "cv.example.json"),
             # Testes não entram nas métricas do uso real.
             "OTEL_SDK_DISABLED": "true",

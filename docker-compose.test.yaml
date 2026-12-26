@@ -1,0 +1,98 @@
+# Todos os testes automáticos, em containers, com um comando só:
+#
+#   docker compose -f docker-compose.test.yaml up --build --attach tests --exit-code-from tests
+#   docker compose -f docker-compose.test.yaml down
+#
+# O primeiro comando sobe tudo, roda os testes e para. Se algum falhar, ele
+# termina com erro. O segundo apaga os containers.
+#
+# Usa um banco e um Grafana só dos testes, então pode rodar junto com os
+# seus. A primeira vez demora: baixa as dependências e o modelo.
+name: cv-tests
+
+services:
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    # "&&" só segue se o anterior deu certo. Se algo falhar, mostra os logs.
+    command:
+      - sh
+      - -c
+      - >
+        (python rag/index.py --clear &&
+        python scripts/test_mcp.py &&
+        python scripts/test_rag.py &&
+        python scripts/test_quality.py &&
+        python scripts/test_observability.py &&
+        echo "E2E: TUDO PASSOU")
+        || (tail -n 20 *.log; echo "E2E: FALHOU"; exit 1)
+    environment:
+      - PYTHONUNBUFFERED=1
+      # Entre containers, o endereço é o nome do serviço, e não 127.0.0.1.
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USERNAME=${NEO4J_USERNAME:-neo4j}
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:-password}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - PROMETHEUS_URL=http://prometheus:9090
+      - LOKI_URL=http://loki:3100
+      - GRAFANA_URL=http://grafana:3000
+    volumes:
+      # Guarda o modelo de embeddings para as próximas vezes.
+      - models:/root/.cache/huggingface
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+      grafana:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  # Os mesmos serviços do uso normal, sem portas abertas no computador
+  # (para não brigar com os seus) e, no Neo4j, sem os seus dados.
+  neo4j:
+    extends:
+      file: docker-compose.yml
+      service: neo4j
+    container_name: !reset null
+    restart: "no"
+    ports: !reset []
+    volumes: !reset []
+
+  otel-collector:
+    extends:
+      file: docker-compose-obs.yml
+      service: otel-collector
+    restart: "no"
+    ports: !reset []
+
+  prometheus:
+    extends:
+      file: docker-compose-obs.yml
+      service: prometheus
+    restart: "no"
+    ports: !reset []
+
+  loki:
+    extends:
+      file: docker-compose-obs.yml
+      service: loki
+    restart: "no"
+    ports: !reset []
+
+  grafana:
+    extends:
+      file: docker-compose-obs.yml
+      service: grafana
+    restart: "no"
+    ports: !reset []
+
+volumes:
+  models:
+  prometheus-data:
+  loki-data:
+  grafana-data:

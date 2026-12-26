@@ -1,0 +1,13 @@
+# O que NÃO entra na imagem de testes (Dockerfile.test).
+.git
+.venv
+neo4j
+import
+**/__pycache__
+*.log
+
+# Dados pessoais: os testes usam só os exemplos fictícios.
+.env
+data/cv.json
+docs/*.pdf
+!docs/exemplo-*.pdf
