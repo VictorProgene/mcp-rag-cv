@@ -1,154 +1,135 @@
-# MCP + RAG do currículo — scaffold em Python
+# Currículo com MCP + RAG
 
-Projeto de estudo: um **servidor MCP** com os fatos do currículo
-+ um **RAG** sobre documentos em PDF (currículo, histórico, certificados,
-diploma, CREA). Tudo local e open source, com o **Jan** como host do MCP.
+Um assistente que responde perguntas sobre um currículo usando dados reais
+da fonte, em vez de confiar na memória do modelo. Tudo roda no seu
+computador, só com ferramentas abertas.
 
-Base: curso UNIPDS — Engenharia de Software em IA Aplicada, Módulo 01
-(exemplo-13-embeddings-neo4j-rag e videoaula 01 do Módulo 08, sobre MCP).
+Projeto de estudo da pós em Engenharia de Software com IA Aplicada
+(UNIPDS). A pessoa, as empresas e as notas dos exemplos são **fictícias**.
 
-## A ideia em 30 segundos
+## Como funciona
 
-- **MCP = fatos estruturados, sob demanda.** O servidor (`mcp_server/`)
-  lê `data/cv.json` e expõe ferramentas (`get_profile`, `get_experience`,
-  `get_skills`...). A IA só vê a lista de ferramentas e chama a que
-  precisa, quando precisa. Ela nunca recebe o JSON inteiro — é isso que
-  evita alucinação: dado direto da fonte.
-- **RAG = documentos com prova.** Os PDFs em `docs/` são quebrados em
-  pedaços, viram vetores e vão para o Neo4j. Na pergunta, os pedaços mais
-  parecidos voltam como contexto e o modelo responde citando a fonte.
+```mermaid
+flowchart LR
+    U[Você] --> J[Jan + modelo local]
+    J -->|MCP| S[Servidor cv-mcp]
+    S -->|fatos| C[(cv.json)]
+    S -->|busca nos PDFs| N[(Neo4j)]
+    S -.->|métricas e logs| O[OpenTelemetry]
+    O -.-> G[Grafana]
+```
 
-Os dois se completam: o MCP responde "o quê" rápido; o RAG mostra o
-documento que prova.
+- **MCP para fatos:** ferramentas como `get_experience` e `get_skills` leem
+  o currículo de um arquivo JSON.
+- **RAG para documentos:** `search_documents` procura nos PDFs os trechos
+  mais parecidos com a pergunta. A busca combina significado (vetores) e
+  palavras exatas, porque só vetores deixavam escapar respostas curtas.
+- **Observabilidade:** cada chamada gera tempo, contagem e erros no Grafana.
+  Perguntas e respostas nunca são gravadas nos logs.
+
+**Tecnologias:** Python 3.11, MCP SDK 2, LangChain, Neo4j, OpenTelemetry,
+Prometheus, Loki, Grafana e Docker.
+
+## Como rodar
+
+Você precisa de Python 3.11, Docker e [Jan](https://jan.ai).
+
+```bash
+# 1. Ambiente Python (no Windows, use o Git Bash)
+python -m venv .venv
+source .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+
+# 2. Banco e PDFs
+docker compose up -d
+python rag/index.py
+
+# 3. Observabilidade (opcional)
+docker compose -f docker-compose-obs.yml up -d
+```
+
+Na primeira vez, o modelo de embeddings é baixado do Hugging Face. Sem placa
+de vídeo NVIDIA, veja no topo do `requirements.txt` como instalar uma versão
+bem menor do `torch`.
+
+### Ligar no Jan
+
+Em **Settings → MCP Servers**, adicione um servidor:
+
+| Campo | Valor |
+|---|---|
+| Name | `cv-mcp` |
+| Command | caminho completo do Python do `.venv` (no Windows, `...\.venv\Scripts\python.exe`) |
+| Args | caminho completo de `mcp_server/server.py` |
+
+Depois crie o assistente descrito em
+[rag/assistente-curriculo.md](rag/assistente-curriculo.md). Ele diminui o
+risco de o modelo inventar respostas. Então pergunte:
+
+- Onde a Marina trabalha hoje?
+- Que nota ela tirou em Redes de Computadores?
+
+### Usar o seu currículo
+
+1. Copie `data/cv.example.json` para `data/cv.json` e preencha.
+2. Coloque seus PDFs em `docs/`, tire os de exemplo e rode
+   `python rag/index.py --clear`.
+
+O `.gitignore` deixa o `cv.json` e os seus PDFs fora do Git. PDFs
+escaneados não funcionam, porque são imagens e não têm texto para ler.
+
+## Observabilidade
+
+Com a observabilidade ligada, abra http://localhost:3000. Há dois painéis:
+
+- **Servidor MCP:** chamadas, tempo e taxa de erro de cada ferramenta.
+- **Busca nos documentos (RAG):** tempo do modelo de embeddings, tempo do Neo4j e trechos achados.
+
+Quatro alertas avisam sobre muitos erros, busca lenta, ferramenta lenta e
+coletor fora do ar. Também dá para perguntar sobre tudo isso ao Jan: veja
+[observability/assistente-grafana.md](observability/assistente-grafana.md).
+
+## Testes
+
+| Comando | O que confere |
+|---|---|
+| `python scripts/test_mcp.py` | as ferramentas respondem pelo protocolo MCP |
+| `python scripts/test_rag.py` | a busca acha uma nota no histórico |
+| `python scripts/test_quality.py` | 10 perguntas com gabarito; exige 80% de acerto |
+| `python scripts/test_observability.py` | métricas e erros chegam ao Prometheus e ao Loki |
+
+Para rodar todos em containers limpos, sem mexer no seu banco:
+
+```bash
+docker compose -f docker-compose.test.yaml up --build --attach tests --exit-code-from tests
+docker compose -f docker-compose.test.yaml down
+```
+
+## Resultados e limites
+
+- A busca trouxe o trecho certo entre os 4 primeiros em **9 de 10**
+  perguntas. A que falha é "Quais tecnologias ela conhece?".
+- **Achar o trecho não garante a resposta certa.** Perguntado sobre uma
+  matéria que não existe no histórico, o modelo local respondeu com a nota
+  de outra. As instruções do assistente resolveram esse caso, mas o
+  resultado ainda depende do modelo.
 
 ## Estrutura
 
 ```
-mcp-rag-cv-scaffold/
-├── mcp_server/server.py   # servidor MCP (FastMCP, stdio)
-├── data/cv.json           # SEUS dados reais (não vai para o git)
-├── data/cv.example.json   # currículo fictício de exemplo
-├── Makefile               # atalhos: up, down, index, query, test-mcp
-├── rag/common.py          # config do Neo4j + criação do schema
-├── rag/index.py           # indexa os PDFs no Neo4j
-├── rag/query.py           # pergunta -> busca -> resposta (Ollama local)
-├── docker-compose.yml     # Neo4j 5.26 local
-├── requirements.txt
-├── .env.example           # copie para .env e ajuste
-└── docs/                  # SEUS PDFs aqui (não vão para o git)
-    └── exemplo-curriculo.pdf   # PDF de exemplo p/ testar o fluxo
+mcp_server/      servidor MCP e envio de métricas
+rag/             indexação e busca nos PDFs
+data/            currículo de exemplo
+docs/            PDFs de exemplo
+observability/   coletor, alertas e painéis do Grafana
+scripts/         testes
+tests/           perguntas com gabarito
 ```
 
-## Setup (no notebook)
+O `Makefile` tem atalhos para os comandos mais usados, como `make up` e
+`make obs-up`.
 
-```bash
-# 1) Neo4j (precisa do Docker instalado)
-docker compose up -d
+## Licença
 
-# 2) Ambiente Python
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-
-# 3) Configuração
-cp .env.example .env        # ajuste a senha se quiser
-
-# 4) Modelo local do Ollama (para o rag/query.py responder)
-ollama pull qwen3:8b
-```
-
-## Usando o RAG
-
-```bash
-# Coloque seus PDFs em docs/ e indexe:
-python rag/index.py            # indexa tudo
-python rag/index.py --clear    # apaga o índice antigo e indexa de novo
-
-# Pergunte:
-python rag/query.py "Onde a Marina trabalhou em 2025?"
-python rag/query.py "Quais certificados ela tem?" --no-llm   # só os chunks
-```
-
-## Usando o MCP no Jan
-
-O Jan é o host: ele inicia o servidor MCP sozinho (transporte stdio —
-não precisa de container nem de deixar nada rodando).
-
-1. No Jan: **Settings → MCP Servers → Add Server**.
-2. Preencha:
-   - **Name:** `cv-mcp`
-   - **Command:** `python`
-   - **Args:** caminho absoluto de `mcp_server/server.py`
-     (ex.: `C:\Users\voce\projetos\mcp-rag-cv\mcp_server\server.py`)
-   - Se usar venv: o Command deve ser o python do venv
-     (ex.: `C:\...\mcp-rag-cv\.venv\Scripts\python.exe`).
-3. Salve, ative o servidor e pergunte no chat, por exemplo:
-   "Onde a Marina trabalhou?" — o Jan vai chamar `get_experience`.
-   Se a pergunta for sobre um documento, ele ainda não tem o RAG:
-   use o `rag/query.py` para isso (ou, no futuro, exponha o RAG como
-   mais uma tool do MCP).
-
-### Testar o MCP sem o Jan (MCP Inspector)
-
-```bash
-npx @modelcontextprotocol/inspector python mcp_server/server.py
-```
-
-Abre uma página local: liste as tools, rode `get_profile` e veja o
-retorno vindo do `cv.json`.
-
-Também há um teste direto pelo protocolo, sem navegador:
-
-```bash
-python scripts/test_mcp.py
-```
-
-Ele lista as 6 tools e o resource `cv://profile` e chama
-`get_profile` e `get_experience(company="Aurora")` de verdade, sempre com o currículo
-fictício de `data/cv.example.json`.
-
-> Nota: o SDK Python do MCP está na versão 2.x (`mcp==2.4.1`), onde
-> o `FastMCP` foi renomeado para `MCPServer` — a API de decorators
-> (`@server.tool()`, `@server.resource()`, `server.run()`) é a mesma.
-
-## Depois: converter para TypeScript
-
-O curso usa TypeScript. Quando o projeto estiver rodando em Python, a
-conversão é mecânica: **as tools e o `cv.json` continuam iguais** — só
-muda o SDK:
-
-- Python: `mcp` (FastMCP) → TypeScript: `@modelcontextprotocol/sdk`
-- Python: `langchain` → TypeScript: `langchain` (JS) / `@langchain/*`
-- `docker-compose.yml`, `cv.json` e os PDFs não mudam.
-
-Aí dá para publicar as duas versões no GitHub e mostrar as duas stacks.
-
-## Notas
-
-- **Versionamento do schema:** o schema do Neo4j (constraint de
-  unicidade + índice vetorial `cv_docs`) é criado automaticamente
-  pelo `rag/index.py` na primeira indexação (`rag/common.py`,
-  idempotente). O versionamento com migrations foi deixado de fora
-  de propósito, para manter o projeto simples — se o schema começar
-  a mudar com frequência, dá para reintroduzir as migrations
-  versionadas depois.
-- `data/cv.json` tem um campo `_note`: revise e complete com seus dados
-  reais. Entradas `TODO` são placeholders — não invente dados.
-- Nenhum documento real seu está neste scaffold: só os fatos públicos
-  do currículo e um PDF de exemplo gerado a partir do resumo.
-- Modelo de embeddings: `sentence-transformers/all-MiniLM-L6-v2`
-  (local, igual ao do exemplo-13). Modelo de resposta:
-  `qwen3:8b` via Ollama (trocável no `.env`).
-- **Primeiro uso dos embeddings:** na primeira vez que o
-  `rag/index.py` ou `rag/query.py` rodar, o modelo MiniLM (~90 MB) é
-  baixado do Hugging Face e guardado em cache — precisa de internet
-  só nessa primeira vez.
-- **Aviso do `langchain-community`:** ao rodar os scripts aparece um
-  `DeprecationWarning` dizendo que o pacote está sendo descontinuado.
-  É só um aviso — o `PyPDFLoader` continua funcionando. Se um dia ele
-  for removido, a troca é ler o PDF direto com `pypdf` (já é
-  dependência do projeto).
-- **Instalação do torch:** o `pip install -r requirements.txt` baixa
-  o torch com CUDA (~2,5 GB). Sem GPU, instale antes o torch de CPU
-  (ver o comentário no topo do `requirements.txt`).
+[MIT](LICENSE)
