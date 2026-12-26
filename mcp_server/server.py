@@ -140,6 +140,13 @@ def get_certifications() -> list:
     """Lista as certificações (nome, emissor e ano)."""
     return _remove_todo(_load_cv()["certifications"])
 
+NOTICE = (
+    "Atenção: estes são os trechos mais parecidos com a pergunta, mas podem "
+    "não conter a resposta. Só responda se o trecho citar exatamente o que "
+    "foi perguntado. Nunca use a nota de outra matéria. Se não encontrar, "
+    "diga que a informação não está nos documentos."
+)
+
 @server.tool()
 @measured
 def search_documents(question: str) -> list:
@@ -148,7 +155,7 @@ def search_documents(question: str) -> list:
     from search import hybrid_search
 
     try:
-        return hybrid_search(question)
+        return [NOTICE, *hybrid_search(question)]
     except DatabaseError as exc:
         raise ToolError(str(exc)) from exc
 
