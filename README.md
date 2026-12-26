@@ -86,6 +86,15 @@ Com a observabilidade ligada, abra http://localhost:3000. Há dois painéis:
 - **Servidor MCP:** chamadas, tempo e taxa de erro de cada ferramenta.
 - **Busca nos documentos (RAG):** tempo do modelo de embeddings, tempo do Neo4j e trechos achados.
 
+![Painel do servidor MCP: 25 chamadas, 3 erros e o tempo de cada ferramenta](observability/images/painel-mcp.png)
+
+![Painel da busca: 7 buscas, tempo médio de 16,9 s e a divisão entre embedding e Neo4j](observability/images/painel-rag.png)
+
+O segundo print mostra para que o painel serve: a média subiu para 16,9 s
+com o notebook na bateria e o servidor recém-ligado. O gráfico separa as
+etapas e mostra que a demora ficou em poucas buscas. A primeira busca depois
+de ligar o servidor é sempre a mais lenta, porque espera o modelo carregar.
+
 Quatro alertas avisam sobre muitos erros, busca lenta, ferramenta lenta e
 coletor fora do ar. Também dá para perguntar sobre tudo isso ao Jan: veja
 [observability/assistente-grafana.md](observability/assistente-grafana.md).

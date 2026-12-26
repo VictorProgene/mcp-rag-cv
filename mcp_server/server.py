@@ -141,10 +141,10 @@ def get_certifications() -> list:
     return _remove_todo(_load_cv()["certifications"])
 
 NOTICE = (
-    "Atenção: estes são os trechos mais parecidos com a pergunta, mas podem "
-    "não conter a resposta. Só responda se o trecho citar exatamente o que "
-    "foi perguntado. Nunca use a nota de outra matéria. Se não encontrar, "
-    "diga que a informação não está nos documentos."
+    "Estes são os trechos mais parecidos com a pergunta. Leia todos: a "
+    "resposta pode estar no meio de um trecho ou com outras palavras. Para "
+    "notas, a matéria tem que ser a mesma; nunca use a nota de outra. Se "
+    "nenhum trecho responder, diga que a informação não está nos documentos."
 )
 
 @server.tool()
