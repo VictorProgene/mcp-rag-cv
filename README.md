@@ -1,7 +1,7 @@
 # MCP + RAG do currículo — scaffold em Python
 
 Projeto de estudo: um **servidor MCP** com os fatos do currículo
-+ um **RAG** sobre os documentos reais dele (CVs, cartas, certificados,
++ um **RAG** sobre documentos em PDF (currículo, histórico, certificados,
 diploma, CREA). Tudo local e open source, com o **Jan** como host do MCP.
 
 Base: curso UNIPDS — Engenharia de Software em IA Aplicada, Módulo 01
