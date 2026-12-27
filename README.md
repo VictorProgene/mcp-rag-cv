@@ -1,144 +1,152 @@
-# Currículo com MCP + RAG
+# Résumé Assistant with MCP + RAG
 
-Um assistente que responde perguntas sobre um currículo usando dados reais
-da fonte, em vez de confiar na memória do modelo. Tudo roda no seu
-computador, só com ferramentas abertas.
+An assistant that answers questions about a résumé using real data from the
+source, instead of relying on the model's memory. Everything runs on your
+own computer, using only open tools.
 
-Projeto de estudo da pós em Engenharia de Software com IA Aplicada
-(UNIPDS). A pessoa, as empresas e as notas dos exemplos são **fictícias**.
+Study project for a postgraduate program in Software Engineering with
+Applied AI (UNIPDS, Brazil). The person, companies and grades in the examples
+are **fictional**. The sample documents, tool responses and dashboards are in
+Portuguese.
 
-## Como funciona
+## How it works
 
 ```mermaid
 flowchart LR
-    U[Você] --> J[Jan + modelo local]
-    J -->|MCP| S[Servidor cv-mcp]
-    S -->|fatos| C[(cv.json)]
-    S -->|busca nos PDFs| N[(Neo4j)]
-    S -.->|métricas e logs| O[OpenTelemetry]
+    U[You] --> J[Jan + local model]
+    J -->|MCP| S[cv-mcp server]
+    S -->|facts| C[(cv.json)]
+    S -->|PDF search| N[(Neo4j)]
+    S -.->|metrics and logs| O[OpenTelemetry]
     O -.-> G[Grafana]
 ```
 
-- **MCP para fatos:** ferramentas como `get_experience` e `get_skills` leem
-  o currículo de um arquivo JSON.
-- **RAG para documentos:** `search_documents` procura nos PDFs os trechos
-  mais parecidos com a pergunta. A busca combina significado (vetores) e
-  palavras exatas, porque só vetores deixavam escapar respostas curtas.
-- **Observabilidade:** cada chamada gera tempo, contagem e erros no Grafana.
-  Perguntas e respostas nunca são gravadas nos logs.
+- **MCP for facts:** tools such as `get_experience` and `get_skills` read the
+  résumé from a JSON file.
+- **RAG for documents:** `search_documents` finds the PDF passages that best
+  match the question. The search combines meaning (vectors) with exact words,
+  because vectors alone missed short answers.
+- **Observability:** every call reports its duration, count and errors to
+  Grafana. Questions and answers are never written to the logs.
 
-**Tecnologias:** Python 3.11, MCP SDK 2, LangChain, Neo4j, OpenTelemetry,
-Prometheus, Loki, Grafana e Docker.
+**Tech stack:** Python 3.11, MCP SDK 2, LangChain, Neo4j, OpenTelemetry,
+Prometheus, Loki, Grafana and Docker.
 
-## Como rodar
+## Getting started
 
-Você precisa de Python 3.11, Docker e [Jan](https://jan.ai).
+You need Python 3.11, Docker and [Jan](https://jan.ai).
 
 ```bash
-# 1. Ambiente Python (no Windows, use o Git Bash)
+# 1. Python environment (on Windows, use Git Bash)
 python -m venv .venv
 source .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 
-# 2. Banco e PDFs
+# 2. Database and PDFs
 docker compose up -d
 python rag/index.py
 
-# 3. Observabilidade (opcional)
+# 3. Observability (optional)
 docker compose -f docker-compose-obs.yml up -d
 ```
 
-Na primeira vez, o modelo de embeddings é baixado do Hugging Face. Sem placa
-de vídeo NVIDIA, veja no topo do `requirements.txt` como instalar uma versão
-bem menor do `torch`.
+The embedding model is downloaded from Hugging Face on the first run. If you
+don't have an NVIDIA GPU, see the top of `requirements.txt` for how to install
+a much smaller version of `torch`.
 
-### Ligar no Jan
+### Connect it to Jan
 
-Em **Settings → MCP Servers**, adicione um servidor:
+In **Settings → MCP Servers**, add a server:
 
-| Campo | Valor |
+| Field | Value |
 |---|---|
 | Name | `cv-mcp` |
-| Command | caminho completo do Python do `.venv` (no Windows, `...\.venv\Scripts\python.exe`) |
-| Args | caminho completo de `mcp_server/server.py` |
+| Command | full path to the Python in `.venv` (on Windows, `...\.venv\Scripts\python.exe`) |
+| Args | full path to `mcp_server/server.py` |
 
-Depois crie o assistente descrito em
-[rag/assistente-curriculo.md](rag/assistente-curriculo.md). Ele diminui o
-risco de o modelo inventar respostas. Então pergunte:
+Then create the assistant described in
+[rag/assistente-curriculo.md](rag/assistente-curriculo.md) (in Portuguese). It
+lowers the risk of the model making up answers. Now ask:
 
-- Onde a Marina trabalha hoje?
-- Que nota ela tirou em Redes de Computadores?
+- *Onde a Marina trabalha hoje?* (Where does Marina work today?)
+- *Que nota ela tirou em Redes de Computadores?* (What grade did she get in
+  Computer Networks?)
 
-### Usar o seu currículo
+### Use your own résumé
 
-1. Copie `data/cv.example.json` para `data/cv.json` e preencha.
-2. Coloque seus PDFs em `docs/`, tire os de exemplo e rode
+1. Copy `data/cv.example.json` to `data/cv.json` and fill it in.
+2. Put your PDFs in `docs/`, remove the sample ones and run
    `python rag/index.py --clear`.
 
-O `.gitignore` deixa o `cv.json` e os seus PDFs fora do Git. PDFs
-escaneados não funcionam, porque são imagens e não têm texto para ler.
+The `.gitignore` keeps `cv.json` and your PDFs out of Git. Scanned PDFs don't
+work, because they are images with no text to read.
 
-## Observabilidade
+## Observability
 
-Com a observabilidade ligada, abra http://localhost:3000. Há dois painéis:
+With the observability stack running, open http://localhost:3000. There are
+two dashboards:
 
-- **Servidor MCP:** chamadas, tempo e taxa de erro de cada ferramenta.
-- **Busca nos documentos (RAG):** tempo do modelo de embeddings, tempo do Neo4j e trechos achados.
+- **Servidor MCP** (MCP server): calls, duration and error rate of each tool.
+- **Busca nos documentos (RAG)** (document search): embedding model time,
+  Neo4j time and passages found.
 
-![Painel do servidor MCP: 25 chamadas, 3 erros e o tempo de cada ferramenta](observability/images/painel-mcp.png)
+![MCP server dashboard: 25 calls, 3 errors and the duration of each tool](observability/images/painel-mcp.png)
 
-![Painel da busca: 7 buscas, tempo médio de 16,9 s e a divisão entre embedding e Neo4j](observability/images/painel-rag.png)
+![Search dashboard: 7 searches, 16.9 s average duration, split between embedding and Neo4j](observability/images/painel-rag.png)
 
-O segundo print mostra para que o painel serve: a média subiu para 16,9 s
-com o notebook na bateria e o servidor recém-ligado. O gráfico separa as
-etapas e mostra que a demora ficou em poucas buscas. A primeira busca depois
-de ligar o servidor é sempre a mais lenta, porque espera o modelo carregar.
+The second screenshot shows why the dashboard is useful: the average rose to
+16.9 s with the laptop on battery and the server just started. The chart
+splits the steps and shows that only a few searches were slow. The first
+search after starting the server is always the slowest, because it waits for
+the model to load.
 
-Quatro alertas avisam sobre muitos erros, busca lenta, ferramenta lenta e
-coletor fora do ar. Também dá para perguntar sobre tudo isso ao Jan: veja
-[observability/assistente-grafana.md](observability/assistente-grafana.md).
+Four alerts warn about too many errors, slow searches, slow tools and the
+collector being down. You can also ask Jan about all of this: see
+[observability/assistente-grafana.md](observability/assistente-grafana.md)
+(in Portuguese).
 
-## Testes
+## Tests
 
-| Comando | O que confere |
+| Command | What it checks |
 |---|---|
-| `python scripts/test_mcp.py` | as ferramentas respondem pelo protocolo MCP |
-| `python scripts/test_rag.py` | a busca acha uma nota no histórico |
-| `python scripts/test_quality.py` | 10 perguntas com gabarito; exige 80% de acerto |
-| `python scripts/test_observability.py` | métricas e erros chegam ao Prometheus e ao Loki |
+| `python scripts/test_mcp.py` | the tools respond over the MCP protocol |
+| `python scripts/test_rag.py` | the search finds a grade in the transcript |
+| `python scripts/test_quality.py` | 10 questions with an answer key; requires 80% correct |
+| `python scripts/test_observability.py` | metrics and errors reach Prometheus and Loki |
 
-Para rodar todos em containers limpos, sem mexer no seu banco:
+To run them all in clean containers, without touching your database:
 
 ```bash
 docker compose -f docker-compose.test.yaml up --build --attach tests --exit-code-from tests
 docker compose -f docker-compose.test.yaml down
 ```
 
-## Resultados e limites
+## Results and limitations
 
-- A busca trouxe o trecho certo entre os 4 primeiros em **9 de 10**
-  perguntas. A que falha é "Quais tecnologias ela conhece?".
-- **Achar o trecho não garante a resposta certa.** Perguntado sobre uma
-  matéria que não existe no histórico, o modelo local respondeu com a nota
-  de outra. As instruções do assistente resolveram esse caso, mas o
-  resultado ainda depende do modelo.
+- The search returned the right passage in the top 4 for **9 out of 10**
+  questions. The one that fails is "Quais tecnologias ela conhece?" (Which
+  technologies does she know?).
+- **Finding the passage doesn't guarantee the right answer.** When asked about
+  a course that isn't in the transcript, the local model answered with the
+  grade from another one. The assistant's instructions fixed that case, but
+  the result still depends on the model.
 
-## Estrutura
+## Project structure
 
 ```
-mcp_server/      servidor MCP e envio de métricas
-rag/             indexação e busca nos PDFs
-data/            currículo de exemplo
-docs/            PDFs de exemplo
-observability/   coletor, alertas e painéis do Grafana
-scripts/         testes
-tests/           perguntas com gabarito
+mcp_server/      MCP server and metrics export
+rag/             PDF indexing and search
+data/            sample résumé
+docs/            sample PDFs
+observability/   Grafana collector, alerts and dashboards
+scripts/         tests
+tests/           questions with an answer key
 ```
 
-O `Makefile` tem atalhos para os comandos mais usados, como `make up` e
-`make obs-up`.
+The `Makefile` has shortcuts for the most common commands, such as `make up`
+and `make obs-up`.
 
-## Licença
+## License
 
 [MIT](LICENSE)
