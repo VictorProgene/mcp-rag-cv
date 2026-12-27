@@ -1,0 +1,36 @@
+# Transforma o servidor MCP num pacote instalável (o package.json do Python).
+# Só as ferramentas do currículo entram. A busca nos PDFs precisa do Neo4j e
+# continua no requirements.txt.
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-rag-cv"
+version = "0.1.0"
+description = "MCP server that lets an AI answer questions about a résumé"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.4.1,<3",
+    "opentelemetry-sdk>=1.46.2,<2",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.46.2,<2",
+]
+
+[project.urls]
+Repository = "https://github.com/VictorProgene/mcp-rag-cv"
+
+# O comando que a pessoa roda: chama a função main() do server.py.
+[project.scripts]
+mcp-rag-cv = "mcp_server.server:main"
+
+# Lista fechada do que entra no pacote. Assim, o cv.json nunca vai junto.
+[tool.hatch.build.targets.wheel]
+packages = ["mcp_server"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"data/cv.example.json" = "mcp_server/cv.example.json"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["mcp_server", "data/cv.example.json"]

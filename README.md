@@ -32,6 +32,25 @@ flowchart LR
 **Tech stack:** Python 3.11, MCP SDK 2, LangChain, Neo4j, OpenTelemetry,
 Prometheus, Loki, Grafana and Docker.
 
+## Quick install
+
+To try the résumé tools without cloning the project, install
+[uv](https://docs.astral.sh/uv/) and Git, then add a server in Jan, in
+**Settings → MCP Servers**:
+
+| Field | Value |
+|---|---|
+| Name | `cv-mcp` |
+| Command | `uvx` |
+| Args | `--from git+https://github.com/VictorProgene/mcp-rag-cv mcp-rag-cv` |
+
+It starts with the fictional résumé. To use yours, fill in a copy of
+[cv.example.json](data/cv.example.json) and add its full path at the end of
+**Args**.
+
+This version doesn't include the PDF search (`search_documents`), which needs
+Neo4j. For the full project, follow the steps below.
+
 ## Getting started
 
 You need Python 3.11, Docker and [Jan](https://jan.ai).
