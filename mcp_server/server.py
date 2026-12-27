@@ -16,10 +16,14 @@ Como rodar (transporte stdio — o host, ex.: Jan, inicia o processo):
 Como testar:
     npx @modelcontextprotocol/inspector python mcp_server/server.py
 
+Como pacote (ver pyproject.toml), sem clonar o projeto:
+    uvx --from git+https://github.com/VictorProgene/mcp-rag-cv mcp-rag-cv
+
 Para registrar no Jan: Settings -> MCP Servers -> Add, comando `python`
 e argumento com o caminho absoluto deste arquivo.
 """
 
+import argparse
 import json
 import os
 import sys
@@ -29,35 +33,47 @@ from threading import Thread
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from telemetry import measured
+
+# Instalado como pacote, o Python exige o ponto (arquivo vizinho). Rodando
+# o arquivo direto, não aceita.
+if __package__:
+    from .telemetry import measured
+else:
+    from telemetry import measured
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
-# Deixa o servidor importar os arquivos da pasta rag/ (a busca nos PDFs).
-sys.path.insert(0, str(ROOT / "rag"))
+RAG_DIR = ROOT / "rag"
+# O pacote não leva a pasta rag/: nele, a busca nos PDFs não existe.
+HAS_SEARCH = (RAG_DIR / "search.py").exists()
+if HAS_SEARCH:
+    # Deixa o servidor importar os arquivos da pasta rag/.
+    sys.path.insert(0, str(RAG_DIR))
 
 
 def _find_cv_path() -> Path:
     """Escolhe qual currículo ler, nesta ordem:
 
-    1. o arquivo indicado na variável de ambiente CV_PATH (testes);
+    1. o arquivo indicado no comando ou na variável de ambiente CV_PATH;
     2. data/cv.json, com os dados reais (fora do git);
-    3. data/cv.example.json, com uma pessoa fictícia.
+    3. o currículo de exemplo, com uma pessoa fictícia.
     """
     if os.getenv("CV_PATH"):
         return Path(os.environ["CV_PATH"])
-    real = DATA_DIR / "cv.json"
-    return real if real.exists() else DATA_DIR / "cv.example.json"
+    # No projeto, os dois ficam em data/. No pacote, só existe o exemplo, ao
+    # lado deste arquivo.
+    for path in (DATA_DIR / "cv.json", DATA_DIR / "cv.example.json"):
+        if path.exists():
+            return path
+    return Path(__file__).with_name("cv.example.json")
 
-
-CV_PATH = _find_cv_path()
 
 server = MCPServer("cv-mcp")
 
 
 def _load_cv() -> dict:
     """Lê o cv.json do disco a cada chamada (sempre atualizado)."""
-    with open(CV_PATH, encoding="utf-8") as f:
+    with open(_find_cv_path(), encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -147,7 +163,6 @@ NOTICE = (
     "nenhum trecho responder, diga que a informação não está nos documentos."
 )
 
-@server.tool()
 @measured
 def search_documents(question: str) -> list:
     """Busca trechos nos documentos em PDF: currículo e histórico escolar. Use para detalhes que as outras ferramentas não têm, como notas, matérias cursadas e atividades da faculdade. Para empregos, idiomas, cursos e certificações, prefira as outras ferramentas. Args:question: a pergunta completa, em português."""
@@ -158,6 +173,12 @@ def search_documents(question: str) -> list:
         return [NOTICE, *hybrid_search(question)]
     except DatabaseError as exc:
         raise ToolError(str(exc)) from exc
+
+
+# Sem a pasta rag/, a IA nem fica sabendo que esta ferramenta existe.
+if HAS_SEARCH:
+    server.add_tool(search_documents)
+
 
 @server.resource("cv://profile")
 def cv_profile_resource() -> str:
@@ -180,9 +201,27 @@ def _prepare_search() -> None:
     load_model()
 
 
-if __name__ == "__main__":
-    # Em segundo plano (Thread), para as outras tools responderem na hora.
-    Thread(target=_prepare_search, daemon=True).start()
+def main() -> None:
+    """Liga o servidor. É o que o comando mcp-rag-cv chama."""
+    parser = argparse.ArgumentParser(
+        prog="mcp-rag-cv", description="Servidor MCP com os dados de um currículo."
+    )
+    parser.add_argument(
+        "cv", nargs="?", help="caminho do seu cv.json (sem ele, usa o exemplo)"
+    )
+    args = parser.parse_args()
+    if args.cv:
+        if not Path(args.cv).is_file():
+            parser.error(f"arquivo não encontrado: {args.cv}")
+        os.environ["CV_PATH"] = args.cv
+
+    if HAS_SEARCH:
+        # Em segundo plano (Thread), para as outras tools responderem na hora.
+        Thread(target=_prepare_search, daemon=True).start()
     # stdio é o transporte padrão: o host (Jan, VS Code, Inspector)
     # inicia este processo e fala com ele pela entrada/saída.
     server.run()
+
+
+if __name__ == "__main__":
+    main()
